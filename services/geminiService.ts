@@ -2,7 +2,8 @@
 import { GoogleGenAI } from "@google/genai";
 import { Product, ChatMessage } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+const apiKey = import.meta.env.VITE_GEMINI_API_KEY || process.env.API_KEY || "";
+const ai = new GoogleGenAI({ apiKey });
 
 const extractJson = (text: string) => {
   try {
@@ -50,13 +51,14 @@ export interface PricePredictionResult {
 }
 
 export const predictCropPrice = async (cropName: string, location: string, grade: string, month: string, timeOfDay: string): Promise<PricePredictionResult> => {
-  try {
-    const prompt = `Act as an expert agricultural market analyst for the Indian market.
+  const prompt = `Act as an expert agricultural market analyst for the Indian market.
     RESEARCH TASK:
-    1. Search for today's real-time MANDI (APMC) and retail prices of ${cropName} in ${location}.
+    1. Provide today's real-time MANDI (APMC) and retail prices of ${cropName} in ${location}.
     2. Factor in the quality grade: ${grade}. 
     Return strictly as JSON: {"conclusivePrice": "₹XX.XX", "advice": "Short market explanation...", "sources": [{"title": "Source name", "uri": "URL"}]}`;
 
+  try {
+    // Try with Google Search Grounding first
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: prompt,
@@ -67,9 +69,31 @@ export const predictCropPrice = async (cropName: string, location: string, grade
     });
     
     return extractJson(response.text || "{}") || { conclusivePrice: "N/A", advice: "Unable to reach APMC servers.", sources: [] };
-  } catch (error) {
-    console.error("Price Prediction Error:", error);
-    return { conclusivePrice: "N/A", advice: "Error fetching market data.", sources: [] };
+  } catch (error: any) {
+    console.warn("Price Prediction with Search failed (likely quota), falling back to internal knowledge:", error);
+    
+    // Check if it's a quota error (429) or other search-related failure
+    if (error.message?.includes('429') || error.message?.includes('quota') || error.message?.includes('RESOURCE_EXHAUSTED')) {
+      try {
+        const fallbackResponse = await ai.models.generateContent({
+          model: 'gemini-3-flash-preview',
+          contents: prompt + "\nNOTE: Google Search is currently unavailable, please use your internal knowledge to provide current estimates.",
+          config: { 
+            responseMimeType: 'application/json'
+          }
+        });
+        
+        const result = extractJson(fallbackResponse.text || "{}");
+        if (result) {
+          result.advice = "⚠️ (Estimated Data) " + result.advice;
+          return result;
+        }
+      } catch (innerError) {
+        console.error("Fallback Price Prediction Error:", innerError);
+      }
+    }
+    
+    return { conclusivePrice: "N/A", advice: "Error fetching market data. Please try again later.", sources: [] };
   }
 };
 
