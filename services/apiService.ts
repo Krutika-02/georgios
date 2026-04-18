@@ -3,7 +3,7 @@ import { User, Product, Order } from '../types';
 const API_BASE_URL = 'http://localhost:8000';
 
 export const apiService = {
-  async login(email: string, role: string, name?: string): Promise<User> {
+  async login(email: string, role?: string, name?: string): Promise<User> {
     const response = await fetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

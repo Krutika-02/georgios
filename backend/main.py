@@ -31,10 +31,14 @@ async def login(user_data: dict = Body(...)):
     email = user_data.get("email")
     role = user_data.get("role")
     
-    # Simple mock auth logic matching frontend behavior
-    user = await users_collection.find_one({"email": email, "role": role})
+    # Check if user exists by email only (prevent duplicate accounts)
+    user = await users_collection.find_one({"email": email})
     if not user:
-        # If not found, simulate "auto-register" for ease of demo (as frontend did)
+        # If not found, this is a new registration - role is required
+        if not role:
+            raise HTTPException(status_code=400, detail="Role is required for new registration")
+        
+        # Create new user with provided role
         new_user = {
             "id": str(uuid.uuid4()),
             "email": email,

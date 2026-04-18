@@ -81,8 +81,8 @@ export const Auth: React.FC<AuthProps> = ({ onLogin, onAdminLogin }) => {
     }
     
     try {
-      // In this demo, we use the same endpoint for login/auto-reg for role-based testing
-      const user = await apiService.login(email, activeRole);
+      // During login, don't specify role - backend will look it up by email
+      const user = await apiService.login(email, undefined);
       onLogin(user);
     } catch (e) {
       setError("Login failed. Check your connection.");
