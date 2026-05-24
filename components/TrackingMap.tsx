@@ -1,6 +1,5 @@
-
 import React from 'react';
-import { MapPin, Truck, Home, Store, ExternalLink, Navigation, Clock, CheckCircle, Package, Utensils, Timer, UserCheck } from 'lucide-react';
+import { MapPin, Truck, Home, Store, Navigation, CheckCircle, Package, Timer, UserCheck } from 'lucide-react';
 import { Role } from '../types';
 
 interface TrackingMapProps {
@@ -45,34 +44,34 @@ export const TrackingMap = ({ status, pickupLocation, dropLocation, userRole, di
   };
 
   return (
-    <div className="bg-white rounded-[2.5rem] border border-gray-100 shadow-xl overflow-hidden my-6 animate-in fade-in duration-700">
+    <div className="bg-white/80 backdrop-blur-md rounded-[2.5rem] border border-white shadow-xl overflow-hidden my-6 animate-in fade-in duration-500">
       {/* Visual Header */}
-      <div className="bg-gray-900 p-5 flex justify-between items-center text-white">
+      <div className="bg-emerald-950 p-6 flex justify-between items-center text-white border-b border-emerald-900/10">
         <div className="flex items-center gap-3">
-          <div className="bg-emerald-500 p-2 rounded-xl animate-pulse">
-            <Truck size={18} className="text-white" />
+          <div className="bg-emerald-500 p-2.5 rounded-xl animate-pulse-ring">
+            <Truck size={18} className="text-emerald-950 fill-current" />
           </div>
           <div>
-            <span className="font-black text-[10px] uppercase tracking-widest block">Logistics Command</span>
-            <p className="text-[9px] text-emerald-400 font-bold uppercase tracking-tight">Active Signal Processing</p>
+            <span className="font-extrabold text-xs uppercase tracking-wider block">Logistics Command</span>
+            <p className="text-[9px] text-emerald-400 font-black uppercase tracking-widest leading-none mt-1">Active Signal Processing</p>
           </div>
         </div>
         <button 
           onClick={openGoogleMaps}
-          className="bg-white/10 hover:bg-emerald-600 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center gap-2 border border-white/10"
+          className="bg-white/5 hover:bg-emerald-600 hover:text-white border border-white/10 px-4.5 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-2"
         >
           <Navigation size={12} /> External GPS
         </button>
       </div>
 
       {/* Progress Bar (Detailed Style) */}
-      <div className="p-8 bg-gray-50/50">
+      <div className="p-8 bg-emerald-50/20 border-b border-white">
         <div className="relative flex justify-between items-start">
           {/* Background Line */}
-          <div className="absolute top-6 left-0 right-0 h-1.5 bg-gray-200 rounded-full -z-0"></div>
+          <div className="absolute top-6 left-0 right-0 h-1 bg-gray-200 rounded-full -z-0"></div>
           {/* Active Line */}
           <div 
-            className="absolute top-6 left-0 h-1.5 bg-emerald-500 rounded-full transition-all duration-1000 ease-in-out -z-0"
+            className="absolute top-6 left-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-1000 ease-in-out -z-0"
             style={{ width: `${(currentIndex / (milestones.length - 1)) * 100}%` }}
           ></div>
 
@@ -84,17 +83,19 @@ export const TrackingMap = ({ status, pickupLocation, dropLocation, userRole, di
             return (
               <div key={ms.id} className="flex flex-col items-center relative z-10 w-1/5">
                 <div 
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center border-[6px] border-white shadow-lg transition-all duration-700 ease-out ${
-                    isCompleted ? 'bg-emerald-600 text-white' : 'bg-white text-gray-300'
-                  } ${isCurrent ? 'scale-125 ring-[10px] ring-emerald-50' : 'scale-100'}`}
+                  className={`w-12 h-12 rounded-2xl flex items-center justify-center border-4 transition-all duration-700 ease-out ${
+                    isCompleted 
+                    ? 'bg-gradient-to-tr from-emerald-600 to-emerald-700 text-white border-white shadow-md' 
+                    : 'bg-white text-gray-300 border-white shadow-sm'
+                  } ${isCurrent ? 'scale-115 ring-8 ring-emerald-500/10' : 'scale-100'}`}
                 >
-                  <Icon size={18} className={isCurrent ? 'animate-pulse' : ''} />
+                  <Icon size={16} className={isCurrent ? 'animate-pulse' : ''} />
                 </div>
-                <span className={`mt-3 text-[9px] font-black uppercase tracking-tighter text-center leading-none ${isCompleted ? 'text-gray-900' : 'text-gray-300'}`}>
+                <span className={`mt-3 text-[9px] font-extrabold uppercase tracking-wider text-center leading-tight ${isCompleted ? 'text-emerald-950' : 'text-gray-400'}`}>
                   {ms.label}
                 </span>
                 {isCurrent && status !== 'DELIVERED' && status !== 'REJECTED' && (
-                  <div className="mt-2 flex items-center gap-1 text-[8px] text-emerald-600 animate-bounce font-black uppercase tracking-widest">
+                  <div className="mt-2.5 flex items-center gap-1 text-[8px] text-emerald-600 animate-bounce font-black uppercase tracking-widest bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
                     <span className="w-1 h-1 bg-emerald-600 rounded-full"></span> Live
                   </div>
                 )}
@@ -105,45 +106,45 @@ export const TrackingMap = ({ status, pickupLocation, dropLocation, userRole, di
       </div>
 
       {/* Simplified Live Map Simulation (Clean Grid) */}
-      <div className="h-32 bg-[#f1f5f9] relative overflow-hidden flex items-center justify-center">
+      <div className="h-36 bg-gradient-to-b from-gray-50 to-gray-100 relative overflow-hidden flex items-center justify-center border-b border-white">
         {/* CSS Pattern to replace image watermark */}
-        <div className="absolute inset-0 opacity-10" style={{ 
-          backgroundImage: 'radial-gradient(#10b981 1px, transparent 1px), radial-gradient(#10b981 1px, #f1f5f9 1px)',
-          backgroundSize: '24px 24px',
-          backgroundPosition: '0 0, 12px 12px'
+        <div className="absolute inset-0 opacity-15" style={{ 
+          backgroundImage: 'radial-gradient(#10b981 1.5px, transparent 1.5px), radial-gradient(#10b981 1.5px, #f8fafc 1.5px)',
+          backgroundSize: '32px 32px',
+          backgroundPosition: '0 0, 16px 16px'
         }}></div>
         
         <div className="relative flex items-center w-full px-16 justify-between">
-           <div className="flex flex-col items-center animate-in fade-in duration-500">
-             <div className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100">
-               <Store size={24} className="text-gray-400" />
+           <div className="flex flex-col items-center animate-in fade-in duration-500 relative z-10">
+             <div className="bg-white p-3 rounded-2xl shadow-md border border-white hover:scale-105 transition-transform">
+               <Store size={22} className="text-emerald-700" />
              </div>
-             <span className="text-[9px] font-black uppercase tracking-widest text-gray-400 mt-2">{pickupLocation || 'Farm Origin'}</span>
+             <span className="text-[9px] font-black uppercase tracking-widest text-emerald-800/60 mt-2">{pickupLocation || 'Farm Origin'}</span>
            </div>
            
-           <div className="flex-1 flex justify-center relative">
+           <div className="flex-1 flex justify-center relative mx-4">
               <div 
-                className="transition-all duration-1000 ease-in-out absolute -top-12"
-                style={{ left: `calc(${(currentIndex / 4) * 100}% - 24px)` }}
+                className="transition-all duration-1000 ease-in-out absolute -top-14"
+                style={{ left: `calc(${(currentIndex / 4) * 100}% - 22px)` }}
               >
-                <div className="bg-gray-900 text-white p-3 rounded-2xl shadow-2xl border-4 border-white ring-8 ring-emerald-50 animate-in bounce-in duration-500">
-                  <Truck size={24} className="animate-pulse" />
+                <div className="bg-emerald-950 text-white p-3 rounded-2xl shadow-xl border-4 border-white ring-8 ring-emerald-500/5 animate-bounce">
+                  <Truck size={22} className="text-emerald-400" />
                 </div>
               </div>
-              <div className="w-full h-2 bg-gray-200 rounded-full border border-white"></div>
+              <div className="w-full h-1.5 bg-gray-200 rounded-full border border-white"></div>
            </div>
 
-           <div className="flex flex-col items-center animate-in fade-in duration-500">
-             <div className="bg-white p-3 rounded-2xl shadow-sm border border-emerald-100">
-               <Home size={24} className="text-emerald-600" />
+           <div className="flex flex-col items-center animate-in fade-in duration-500 relative z-10">
+             <div className="bg-white p-3 rounded-2xl shadow-md border border-white hover:scale-105 transition-transform">
+               <Home size={22} className="text-teal-700" />
              </div>
-             <span className="text-[9px] font-black uppercase tracking-widest text-emerald-700 mt-2">Destination</span>
+             <span className="text-[9px] font-black uppercase tracking-widest text-teal-800/60 mt-2">{dropLocation || 'Destination'}</span>
            </div>
         </div>
       </div>
 
-      <div className="bg-white p-6 text-center border-t border-gray-100">
-         <div className="text-sm font-black text-gray-900 uppercase tracking-tight animate-in fade-in duration-500">
+      <div className="bg-white/60 p-6 text-center">
+         <div className="text-xs font-extrabold text-emerald-950 uppercase tracking-wide">
             {status === 'PENDING' && 'Synchronizing farmer availability...'}
             {status === 'ACCEPTED' && 'Harvest confirmed. Awaiting driver.'}
             {status === 'DRIVER_ASSIGNED' && 'Transit Partner assigned. Proceeding to Pickup.'}
@@ -152,8 +153,8 @@ export const TrackingMap = ({ status, pickupLocation, dropLocation, userRole, di
             {status === 'REJECTED' && 'Order cancelled.'}
          </div>
          {status !== 'DELIVERED' && status !== 'REJECTED' && (
-           <div className="text-[10px] text-gray-400 mt-2 flex items-center justify-center gap-2 font-black uppercase tracking-widest">
-             <Timer size={14} className="text-emerald-500" /> Operational ETA: ~35 Minutes
+           <div className="text-[9px] text-gray-400 mt-2 flex items-center justify-center gap-1.5 font-bold uppercase tracking-widest">
+             <Timer size={13} className="text-emerald-600" /> Operational ETA: ~35 Minutes
            </div>
          )}
       </div>

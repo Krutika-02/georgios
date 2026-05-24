@@ -108,7 +108,7 @@ export const chatWithAssistant = async (
       `${p.name} at ₹${p.pricePerKg}/kg from ${p.farmerVillage}`
     ).join(", ");
 
-    const systemInstruction = `You are "Georgios AI", a helpful marketplace assistant for farmers and buyers.
+    const systemInstruction = `You are "BACK BONE AI", a helpful marketplace assistant for farmers and buyers.
     Current marketplace products: ${productContext || 'None available yet'}.
     User Language: ${language}.
     Rules:

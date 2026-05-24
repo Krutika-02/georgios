@@ -22,7 +22,7 @@ const App: React.FC = () => {
 
   // Initial Data Load
   useEffect(() => {
-    const savedUser = localStorage.getItem('georgios_active_user');
+    const savedUser = localStorage.getItem('backbone_active_user');
     if (savedUser) {
       setUser(JSON.parse(savedUser));
     }
@@ -48,14 +48,14 @@ const App: React.FC = () => {
 
   const handleLogin = async (loggedInUser: User) => {
     setUser(loggedInUser);
-    localStorage.setItem('georgios_active_user', JSON.stringify(loggedInUser));
+    localStorage.setItem('backbone_active_user', JSON.stringify(loggedInUser));
     fetchInitialData(); // Refresh data on login
   };
 
   const handleLogout = () => {
     setUser(null);
     setIsAdmin(false);
-    localStorage.removeItem('georgios_active_user');
+    localStorage.removeItem('backbone_active_user');
   };
 
   const triggerAdminAlert = async (msg: string) => {

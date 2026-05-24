@@ -7,12 +7,19 @@ import uuid
 from database import users_collection, products_collection, orders_collection, logs_collection, check_db_connection
 from models import UserBase, ProductBase, OrderBase, AdminLog
 
-app = FastAPI(title="Georgios Backend")
+app = FastAPI(title="BACK BONE Backend")
 
 # Enable CORS for frontend integration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

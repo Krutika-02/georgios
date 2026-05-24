@@ -18,7 +18,7 @@ export interface EmailLog {
  */
 export const generateAdminOrderAcceptedNotification = async (order: Order, driver: User): Promise<string> => {
   try {
-    const prompt = `You are an automated logistics monitor for the 'Georgios' marketplace.
+    const prompt = `You are an automated logistics monitor for the 'BACK BONE' marketplace.
     Generate a concise internal notification for the Platform Admin.
     
     EVENT: Order Accepted by Driver
@@ -81,13 +81,13 @@ export const generateFarmerNotification = async (order: Order): Promise<string> 
     return response.text.trim();
   } catch (error) {
     console.error("Farmer Email Generation Error:", error);
-    return `New Order Received!\n\nCustomer: ${order.consumerName}\nAddress: ${order.address}\nTotal: ₹${order.totalAmount}\n\nPlease check your Georgios dashboard for details.`;
+    return `New Order Received!\n\nCustomer: ${order.consumerName}\nAddress: ${order.address}\nTotal: ₹${order.totalAmount}\n\nPlease check your BACK BONE dashboard for details.`;
   }
 };
 
 export const generateOrderEmail = async (order: Order, user: User): Promise<{ subject: string; body: string }> => {
   try {
-    const prompt = `Act as the Georgios Marketplace automated email system. 
+    const prompt = `Act as the BACK BONE Marketplace automated email system. 
     Draft a professional, friendly order confirmation email for the CUSTOMER:
     User: ${user.name}
     Order ID: ${order.id}
@@ -139,8 +139,8 @@ export const simulateSendEmail = async (order: Order, recipientEmail: string, is
     status: 'SENT'
   };
 
-  const existingLogs = JSON.parse(localStorage.getItem('georgios_email_logs') || '[]');
-  localStorage.setItem('georgios_email_logs', JSON.stringify([log, ...existingLogs]));
+  const existingLogs = JSON.parse(localStorage.getItem('backbone_email_logs') || '[]');
+  localStorage.setItem('backbone_email_logs', JSON.stringify([log, ...existingLogs]));
 
   return log;
 };
@@ -151,15 +151,15 @@ export const simulateSendAdminEmail = async (order: Order, driver: User): Promis
   
   const log: EmailLog = {
     id: `admin_email_${Date.now()}`,
-    to: 'admin@georgios.market',
+    to: 'admin@backbone.market',
     subject: subject,
     body: body,
     timestamp: new Date().toISOString(),
     status: 'SENT'
   };
 
-  const existingLogs = JSON.parse(localStorage.getItem('georgios_email_logs') || '[]');
-  localStorage.setItem('georgios_email_logs', JSON.stringify([log, ...existingLogs]));
+  const existingLogs = JSON.parse(localStorage.getItem('backbone_email_logs') || '[]');
+  localStorage.setItem('backbone_email_logs', JSON.stringify([log, ...existingLogs]));
 
   return log;
 };

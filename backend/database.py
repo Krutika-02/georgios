@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 MONGODB_URI = os.getenv("MONGODB_URI")
-DATABASE_NAME = os.getenv("DATABASE_NAME", "georgios_db")
+DATABASE_NAME = os.getenv("DATABASE_NAME", "backbone_db")
 
 client = AsyncIOMotorClient(MONGODB_URI)
 db = client[DATABASE_NAME]
