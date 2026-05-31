@@ -6,7 +6,7 @@ import { ConsumerDashboard } from './components/ConsumerDashboard';
 import { DeliveryDashboard } from './components/DeliveryDashboard';
 import { AdminPanel } from './components/AdminPanel';
 import { Chatbot } from './components/Chatbot';
-import { User, Product, Order } from './types';
+import { User, Product, Order, TransportRequest, LabourRequest } from './types';
 import { simulateSendEmail } from './services/emailService';
 import { apiService } from './services/apiService';
 import { Bell, X } from 'lucide-react';
@@ -18,29 +18,38 @@ const App: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [adminLogs, setAdminLogs] = useState<string[]>([]);
   const [allUsers, setAllUsers] = useState<User[]>([]);
+  const [transportRequests, setTransportRequests] = useState<TransportRequest[]>([]);
+  const [labourRequests, setLabourRequests] = useState<LabourRequest[]>([]);
+  const [currentView, setCurrentView] = useState<string>('HOME');
   const [notification, setNotification] = useState<{message: string, type: 'SUCCESS' | 'EMAIL' | 'ALERT'} | null>(null);
 
   // Initial Data Load
   useEffect(() => {
     const savedUser = localStorage.getItem('backbone_active_user');
     if (savedUser) {
-      setUser(JSON.parse(savedUser));
+      const parsed = JSON.parse(savedUser);
+      setUser(parsed);
+      setCurrentView(parsed.role === 'FARMER' ? 'HOME' : parsed.role === 'CONSUMER' ? 'MARKET' : 'AVAILABLE');
     }
     fetchInitialData();
   }, []);
 
   const fetchInitialData = async () => {
     try {
-      const [prods, ords, logs, users] = await Promise.all([
+      const [prods, ords, logs, users, transport, labour] = await Promise.all([
         apiService.getProducts(),
         apiService.getOrders(),
         apiService.getLogs(),
-        apiService.getUsers()
+        apiService.getUsers(),
+        apiService.getTransportRequests(),
+        apiService.getLabourRequests()
       ]);
       setProducts(prods);
       setOrders(ords);
       setAdminLogs(logs);
       setAllUsers(users);
+      setTransportRequests(transport);
+      setLabourRequests(labour);
     } catch (error) {
       console.error("Failed to fetch initial data:", error);
     }
@@ -48,6 +57,7 @@ const App: React.FC = () => {
 
   const handleLogin = async (loggedInUser: User) => {
     setUser(loggedInUser);
+    setCurrentView(loggedInUser.role === 'FARMER' ? 'HOME' : loggedInUser.role === 'CONSUMER' ? 'MARKET' : 'AVAILABLE');
     localStorage.setItem('backbone_active_user', JSON.stringify(loggedInUser));
     fetchInitialData(); // Refresh data on login
   };
@@ -55,6 +65,7 @@ const App: React.FC = () => {
   const handleLogout = () => {
     setUser(null);
     setIsAdmin(false);
+    setCurrentView('HOME');
     localStorage.removeItem('backbone_active_user');
   };
 
@@ -142,6 +153,31 @@ const App: React.FC = () => {
     triggerAdminAlert(`⚠ Farmer uploaded inedible crop – listing disabled`);
   };
 
+  const handleCreateTransportRequest = async (request: TransportRequest) => {
+    await apiService.createTransportRequest(request);
+    setTransportRequests(prev => [request, ...prev]);
+    triggerAdminAlert(`Transport requested: ${request.pickupLocation} to ${request.deliveryLocation}`);
+  };
+
+  const handleUpdateTransportRequest = async (requestId: string, updates: Partial<TransportRequest>) => {
+    await apiService.updateTransportRequest(requestId, updates);
+    setTransportRequests(prev => prev.map(r => r.id === requestId ? { ...r, ...updates } : r));
+    if (updates.status === 'ASSIGNED') {
+      triggerAdminAlert(`Transport request #${requestId} assigned to ${updates.assignedDriverName || 'driver'}.`);
+    }
+  };
+
+  const handleCreateLabourRequest = async (request: LabourRequest) => {
+    await apiService.createLabourRequest(request);
+    setLabourRequests(prev => [request, ...prev]);
+    triggerAdminAlert(`💼 Labour job posted: "${request.title}" in ${request.location}`);
+  };
+
+  const handleUpdateLabourRequest = async (labourId: string, updates: Partial<LabourRequest>) => {
+    await apiService.updateLabourRequest(labourId, updates);
+    setLabourRequests(prev => prev.map(l => l.id === labourId ? { ...l, ...updates } : l));
+  };
+
   if (isAdmin) {
     return (
       <>
@@ -155,15 +191,29 @@ const App: React.FC = () => {
 
   return (
     <div className="relative">
-      <Layout userRole={user.role} userName={user.name} onLogout={handleLogout} title={user.role === 'FARMER' ? 'Farmer Hub' : 'Market'}>
+      <Layout 
+        userRole={user.role} 
+        userName={user.name} 
+        onLogout={handleLogout} 
+        title={user.role === 'FARMER' ? 'Farmer Hub' : 'Market'}
+        currentView={currentView}
+        onViewChange={setCurrentView}
+      >
         {user.role === 'FARMER' && (
           <FarmerDashboard 
             user={user} 
             products={products} 
             orders={orders} 
+            transportRequests={transportRequests}
+            labourRequests={labourRequests}
+            currentView={currentView}
+            onViewChange={setCurrentView}
             onAddProduct={handleAddProduct} 
             onUpdateOrder={updateOrderStatus}
             onInedibleDetected={handleInedibleUpload}
+            onCreateTransportRequest={handleCreateTransportRequest}
+            onCreateLabourRequest={handleCreateLabourRequest}
+            onUpdateLabourRequest={handleUpdateLabourRequest}
           />
         )}
         {user.role === 'CONSUMER' && (
@@ -171,6 +221,8 @@ const App: React.FC = () => {
             user={user} 
             products={products} 
             orders={orders} 
+            currentView={currentView}
+            onViewChange={setCurrentView}
             onPlaceOrder={placeOrder} 
             onRateOrder={handleRateOrder}
             onPaymentUpdate={async (id, method, success) => {
@@ -184,7 +236,11 @@ const App: React.FC = () => {
           <DeliveryDashboard 
             user={user} 
             orders={orders} 
+            currentView={currentView}
+            onViewChange={setCurrentView}
             onUpdateStatus={updateOrderStatus} 
+            transportRequests={transportRequests}
+            onUpdateTransportRequest={handleUpdateTransportRequest}
           />
         )}
       </Layout>

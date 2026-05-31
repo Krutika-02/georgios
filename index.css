@@ -2,13 +2,13 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap');
 
 :root {
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --forest-dark: #1e1b4b;
-  --emerald-glow: rgba(99, 102, 241, 0.15);
-  --glass-bg: rgba(255, 255, 255, 0.45);
-  --glass-border: rgba(255, 255, 255, 0.6);
-  --card-shadow: 0 8px 32px 0 rgba(30, 27, 75, 0.05);
+  --primary: #006a3d;
+  --primary-hover: #005a35;
+  --forest-dark: #071b12;
+  --emerald-glow: rgba(0, 106, 61, 0.15);
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(226, 232, 226, 0.9);
+  --card-shadow: 0 8px 28px rgba(7, 27, 18, 0.06);
 }
 
 body {
@@ -17,15 +17,9 @@ body {
   font-family: 'Plus Jakarta Sans', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #faf5ff;
-  background-image: 
-    radial-gradient(at 0% 0%, hsla(262, 80%, 95%, 1) 0, transparent 55%), 
-    radial-gradient(at 50% 0%, hsla(242, 80%, 95%, 1) 0, transparent 55%), 
-    radial-gradient(at 100% 0%, hsla(262, 80%, 95%, 1) 0, transparent 55%),
-    radial-gradient(at 50% 100%, hsla(242, 60%, 96%, 1) 0, transparent 50%);
-  background-attachment: fixed;
+  background-color: #f8f8f4;
   min-height: 100vh;
-  color: #1e293b;
+  color: #071b12;
 }
 
 /* Custom Scrollbar */
@@ -34,15 +28,15 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(16, 185, 129, 0.02);
+  background: rgba(0, 106, 61, 0.02);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(16, 185, 129, 0.35);
+  background: rgba(0, 106, 61, 0.35);
   border-radius: 99px;
   border: 2px solid transparent;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.55);
+  background: rgba(0, 106, 61, 0.55);
 }
 
 /* Premium Glassmorphism Cards */
@@ -56,18 +50,18 @@ body {
 }
 
 .glass-card:hover {
-  border-color: rgba(99, 102, 241, 0.35);
-  box-shadow: 0 12px 40px 0 rgba(30, 27, 75, 0.09);
+  border-color: rgba(0, 106, 61, 0.18);
+  box-shadow: 0 12px 40px rgba(7, 27, 18, 0.08);
   transform: translateY(-2px);
 }
 
 /* Premium Glow Effects */
 .glow-emerald, .glow-indigo {
-  box-shadow: 0 0 30px rgba(99, 102, 241, 0.2);
+  box-shadow: 0 0 30px rgba(0, 106, 61, 0.16);
 }
 
 .glow-emerald-hover:hover, .glow-indigo-hover:hover {
-  box-shadow: 0 0 40px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 0 40px rgba(0, 106, 61, 0.25);
 }
 
 /* Animations */
@@ -103,15 +97,15 @@ body {
   left: 0;
   width: 100%;
   height: 4px;
-  background: linear-gradient(90deg, transparent, #6366f1, transparent);
-  box-shadow: 0 0 15px #6366f1;
+  background: linear-gradient(90deg, transparent, #006a3d, transparent);
+  box-shadow: 0 0 15px #006a3d;
   animation: scan 3s ease-in-out infinite;
   pointer-events: none;
 }
 
 /* Standard utilities for layout & modern aesthetics */
 .text-gradient-emerald, .text-gradient-indigo {
-  background: linear-gradient(135deg, #1e1b4b 0%, #6366f1 100%);
+  background: linear-gradient(135deg, #071b12 0%, #006a3d 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }

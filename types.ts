@@ -69,7 +69,42 @@ export interface Order {
   feedback?: string;
 }
 
+export interface TransportRequest {
+  id: string;
+  farmerId: string;
+  farmerName: string;
+  pickupLocation: string;
+  deliveryLocation: string;
+  cropQuantity: string;
+  cropName?: string;
+  vehicleType: string;
+  transportDate: string;
+  contactNumber: string;
+  status: 'PENDING' | 'ASSIGNED' | 'COMPLETED';
+  assignedDriverId?: string;
+  assignedDriverName?: string;
+  assignedDriverPhone?: string;
+  estimatedFee: number;
+  distanceKm: number;
+  createdAt: string;
+}
+
 export interface ChatMessage {
   role: 'user' | 'model';
   text: string;
+}
+
+export interface LabourRequest {
+  id: string;
+  farmerId: string;
+  farmerName: string;
+  title: string;
+  description: string;
+  dailyWage: number;
+  workersNeeded: number;
+  location: string;
+  date: string;
+  contactNumber: string;
+  status: 'OPEN' | 'CLOSED';
+  createdAt?: string;
 }

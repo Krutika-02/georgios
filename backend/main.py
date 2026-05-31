@@ -4,8 +4,8 @@ from typing import List, Optional
 from datetime import datetime
 import uuid
 
-from database import users_collection, products_collection, orders_collection, logs_collection, check_db_connection
-from models import UserBase, ProductBase, OrderBase, AdminLog
+from database import users_collection, products_collection, orders_collection, logs_collection, transport_requests_collection, check_db_connection, labour_collection
+from models import UserBase, ProductBase, OrderBase, AdminLog, TransportRequestBase, LabourRequestBase
 
 app = FastAPI(title="BACK BONE Backend")
 
@@ -114,6 +114,41 @@ async def update_order(order_id: str, updates: dict = Body(...)):
         raise HTTPException(status_code=404, detail="Order not found")
     return {"status": "success"}
 
+# --- Transport Requests ---
+
+@app.get("/transport-requests", response_model=List[TransportRequestBase])
+async def get_transport_requests():
+    requests = []
+    async for request in transport_requests_collection.find().sort("createdAt", -1):
+        if "_id" in request: del request["_id"]
+        
+        # Backwards compatibility migration
+        if "estimatedFee" not in request or request["estimatedFee"] is None:
+            request["estimatedFee"] = request.get("estimatedPrice") or 0.0
+        if "distanceKm" not in request or request["distanceKm"] is None:
+            request["distanceKm"] = 50.0
+        if "createdAt" not in request or request["createdAt"] is None:
+            request["createdAt"] = request.get("transportDate") or datetime.now().isoformat()
+            
+        requests.append(request)
+    return requests
+
+@app.post("/transport-requests")
+async def create_transport_request(request: TransportRequestBase):
+    request_dict = request.dict()
+    await transport_requests_collection.insert_one(request_dict)
+    return {"status": "success", "id": request.id}
+
+@app.patch("/transport-requests/{request_id}")
+async def update_transport_request(request_id: str, updates: dict = Body(...)):
+    result = await transport_requests_collection.update_one(
+        {"id": request_id},
+        {"$set": updates}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Transport request not found")
+    return {"status": "success"}
+
 # --- Admin Logs ---
 
 @app.get("/logs")
@@ -130,6 +165,32 @@ async def add_log(log_data: dict = Body(...)):
         "message": message,
         "timestamp": datetime.now()
     })
+    return {"status": "success"}
+
+# --- Labour Requests ---
+
+@app.get("/labour", response_model=List[LabourRequestBase])
+async def get_labour_requests():
+    requests = []
+    async for req in labour_collection.find().sort("createdAt", -1):
+        if "_id" in req: del req["_id"]
+        requests.append(req)
+    return requests
+
+@app.post("/labour")
+async def create_labour_request(request: LabourRequestBase):
+    request_dict = request.dict()
+    await labour_collection.insert_one(request_dict)
+    return {"status": "success", "id": request.id}
+
+@app.patch("/labour/{labour_id}")
+async def update_labour_request(labour_id: str, updates: dict = Body(...)):
+    result = await labour_collection.update_one(
+        {"id": labour_id},
+        {"$set": updates}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Labour request not found")
     return {"status": "success"}
 
 if __name__ == "__main__":

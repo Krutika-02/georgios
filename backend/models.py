@@ -74,3 +74,36 @@ class OrderBase(BaseModel):
 class AdminLog(BaseModel):
     message: str
     timestamp: datetime = Field(default_factory=datetime.now)
+
+class TransportRequestBase(BaseModel):
+    id: str
+    farmerId: str
+    farmerName: str
+    pickupLocation: str
+    deliveryLocation: str
+    cropQuantity: str
+    cropName: Optional[str] = None
+    vehicleType: str
+    transportDate: str
+    contactNumber: str
+    status: str # PENDING | ASSIGNED | COMPLETED
+    assignedDriverId: Optional[str] = None
+    assignedDriverName: Optional[str] = None
+    assignedDriverPhone: Optional[str] = None
+    estimatedFee: Optional[float] = 0.0
+    distanceKm: Optional[float] = 0.0
+    createdAt: Optional[str] = None
+
+class LabourRequestBase(BaseModel):
+    id: str
+    farmerId: str
+    farmerName: str
+    title: str
+    description: str
+    dailyWage: float
+    workersNeeded: int
+    location: str
+    date: str
+    contactNumber: str
+    status: str # OPEN | CLOSED
+    createdAt: Optional[str] = None

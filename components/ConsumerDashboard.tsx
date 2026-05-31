@@ -1,342 +1,460 @@
-import React, { useState } from 'react';
-import { Search, MapPin, ShoppingCart, X, Package, Star, Phone, CheckCircle2, CreditCard, Wallet, Landmark, Banknote, ShieldCheck, Loader2, AlertCircle, User as UserIcon } from 'lucide-react';
-import { Product, User, Order } from '../types';
+import React, { useMemo, useState } from 'react';
+import { Filter, MapPin, Search, Sprout, X, ShoppingBag, CreditCard, Plus, Minus, Check, Star } from 'lucide-react';
+import { Order, Product, User } from '../types';
 import { TrackingMap } from './TrackingMap';
 
 interface ConsumerDashboardProps {
   user: User;
   products: Product[];
   orders: Order[];
+  currentView?: string;
+  onViewChange?: (view: string) => void;
   onPlaceOrder: (items: { product: Product; quantity: number }[], totalProductCost: number, platformFee: number, paymentMethod: 'UPI' | 'CASH', specificAddress: string) => void;
   onRateOrder: (orderId: string, rating: number, feedback: string) => void;
   onPaymentUpdate?: (orderId: string, method: string, success: boolean) => void;
 }
 
-interface CartItem {
-  product: Product;
-  quantity: number;
-}
+const fallbackProduce = [
+  { id: 'demo-ragi', name: 'Ragi (Finger Millet)', farmerName: 'Ramesh K.', farmerVillage: 'Tumkur', quantityAvailable: 5, pricePerKg: 24, description: 'Grade A verified produce' },
+  { id: 'demo-coconut', name: 'Coconut', farmerName: 'Lakshmi S.', farmerVillage: 'Tiptur', quantityAvailable: 2000, pricePerKg: 18, description: 'Grade A verified produce' },
+  { id: 'demo-groundnut', name: 'Groundnut', farmerName: 'Manjunath R.', farmerVillage: 'Sira', quantityAvailable: 300, pricePerKg: 85, description: 'Grade B verified produce' },
+  { id: 'demo-maize', name: 'Maize', farmerName: 'Shankar P.', farmerVillage: 'Madhugiri', quantityAvailable: 500, pricePerKg: 21, description: 'Grade A verified produce' },
+];
 
-export const ConsumerDashboard: React.FC<ConsumerDashboardProps> = ({ user, products, orders, onPlaceOrder, onRateOrder, onPaymentUpdate }) => {
-  const [view, setView] = useState<'SHOP' | 'ORDERS'>('SHOP');
+export const ConsumerDashboard: React.FC<ConsumerDashboardProps> = ({ 
+  user, 
+  products, 
+  orders, 
+  currentView = 'MARKET',
+  onViewChange,
+  onPlaceOrder, 
+  onRateOrder, 
+  onPaymentUpdate 
+}) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CASH'>('CASH');
-  const [currentLocation, setCurrentLocation] = useState(user.village || 'Tumkur Hub');
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   
-  const [isPaying, setIsPaying] = useState<string | null>(null);
-  const [payStatus, setPayStatus] = useState<'IDLE' | 'PROCESSING' | 'SUCCESS' | 'FAILED'>('IDLE');
+  // Checkout Modal State
+  const [orderQty, setOrderQty] = useState<number>(1);
+  const [address, setAddress] = useState<string>(user.village || '');
+  const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CASH'>('CASH');
 
-  const filteredProducts = products.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
+  // Rating Feedback State
+  const [ratingOrder, setRatingOrder] = useState<string | null>(null);
+  const [ratingScore, setRatingScore] = useState<number>(5);
+  const [feedbackText, setFeedbackText] = useState<string>('');
+
+  const produce = useMemo<Product[]>(() => {
+    if (products.length) return products;
+    return fallbackProduce.map(p => ({
+      ...p,
+      farmerId: 'demo',
+      image: '',
+      category: 'Produce',
+      dateListed: new Date().toISOString(),
+    }));
+  }, [products]);
+
+  const filteredProducts = produce.filter(p => 
+    p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    p.farmerName.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+  
   const myOrders = orders.filter(o => o.consumerId === user.id);
 
-  const addToCart = (product: Product) => {
-    setCart(prev => {
-      const existing = prev.find(item => item.product.id === product.id);
-      if (existing) return prev.map(item => item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item);
-      return [...prev, { product, quantity: 1 }];
-    });
+  const openCheckout = (product: Product) => {
+    setSelectedProduct(product);
+    setOrderQty(1);
+    setAddress(user.village || '');
+    setPaymentMethod('CASH');
   };
 
-  const removeFromCart = (productId: string) => setCart(prev => prev.filter(item => item.product.id !== productId));
-
-  const handleProcessPayment = (orderId: string, method: string) => {
-    setIsPaying(orderId);
-    setPayStatus('PROCESSING');
-    
-    // Simulate payment gateway delay
-    setTimeout(() => {
-      const isSuccess = Math.random() > 0.1 || method === 'CASH'; // 90% success rate, 100% for COD
-      if (isSuccess) {
-        setPayStatus('SUCCESS');
-        onPaymentUpdate?.(orderId, method, true);
-        setTimeout(() => {
-          setIsPaying(null);
-          setPayStatus('IDLE');
-        }, 2000);
-      } else {
-        setPayStatus('FAILED');
-        onPaymentUpdate?.(orderId, method, false);
-        setTimeout(() => setPayStatus('IDLE'), 3000);
-      }
-    }, 2000);
+  const handleCheckoutSubmit = () => {
+    if (!selectedProduct) return;
+    const totalProductCost = selectedProduct.pricePerKg * orderQty;
+    const platformFee = 2; // Fixed platform fee
+    onPlaceOrder([{ product: selectedProduct, quantity: orderQty }], totalProductCost, platformFee, paymentMethod, address);
+    setSelectedProduct(null);
+    onViewChange?.('ORDERS');
   };
 
-  const getConsumerNotification = (order: Order) => {
-    switch (order.status) {
-      case 'PENDING':
-        return `Your order has been placed successfully. Waiting for farmer confirmation`;
-      case 'ACCEPTED':
-        return `Good news! Farmer confirmed product availability. Your order is being prepared for delivery`;
-      case 'DRIVER_ASSIGNED':
-        return `Your order has been accepted by a delivery partner. Estimated delivery time: 45 minutes`;
-      case 'PICKED_UP':
-        return `Your order has been picked up and is on the way`;
-      case 'DELIVERED':
-        return `Order delivered successfully. Please rate your experience`;
-      case 'REJECTED':
-        return `Sorry! The product is currently unavailable. Please try another farmer or product`;
-      default:
-        return order.status;
-    }
+  const startRating = (orderId: string) => {
+    setRatingOrder(orderId);
+    setRatingScore(5);
+    setFeedbackText('');
   };
 
-  return (
-    <div className="relative animate-in fade-in duration-500">
-      
-      {/* Top Navigation Mode Pills */}
-      <div className="flex justify-center mb-8">
-        <div className="bg-white/40 backdrop-blur-md p-1.5 rounded-2xl flex border border-white">
-           <button 
-             onClick={() => setView('SHOP')} 
-             className={`px-8 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition-all duration-300 ${view === 'SHOP' ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 text-white shadow-md' : 'text-emerald-950/60 hover:text-emerald-950'}`}
-           >
-             Market
-           </button>
-           <button 
-             onClick={() => setView('ORDERS')} 
-             className={`px-8 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition-all duration-300 ${view === 'ORDERS' ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 text-white shadow-md' : 'text-emerald-950/60 hover:text-emerald-950'}`}
-           >
-             My Orders
-           </button>
+  const submitRating = (orderId: string) => {
+    onRateOrder(orderId, ratingScore, feedbackText || 'Excellent produce & fast logistics!');
+    setRatingOrder(null);
+  };
+
+  if (currentView === 'ORDERS') {
+    return (
+      <div className="mx-auto max-w-3xl space-y-6">
+        <div className="flex items-end justify-between">
+          <div>
+            <h1 className="text-4xl font-extrabold tracking-tight text-emerald-950">My Orders</h1>
+            <p className="mt-2 text-xl font-medium text-[#687970]">Track purchase requests, invoices, and live delivery.</p>
+          </div>
+          <button 
+            onClick={() => onViewChange?.('MARKET')} 
+            className="rounded-2xl bg-white px-5 py-3 font-bold shadow-sm ring-1 ring-black/10 transition hover:bg-[#eef3ed]"
+          >
+            Browse Marketplace
+          </button>
         </div>
-      </div>
 
-      {view === 'SHOP' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          
-          {/* Products Column */}
-          <div className="lg:col-span-2 space-y-6">
-            <div className="glass-card p-4 rounded-2xl border border-white flex items-center gap-3.5 shadow-sm">
-              <Search className="text-emerald-950/30 w-5 h-5 shrink-0" />
-              <input 
-                type="text" 
-                placeholder="Search fresh produce from local farms..." 
-                value={searchTerm} 
-                onChange={e => setSearchTerm(e.target.value)}
-                className="flex-1 bg-transparent border-none font-bold text-sm outline-none text-emerald-950 placeholder:text-emerald-950/30" 
-              />
-            </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              {filteredProducts.map((p) => (
-                <div key={p.id} className="glass-card rounded-[2.5rem] overflow-hidden hover:scale-[1.01] transition-all border border-white shadow-md flex flex-col justify-between">
-                  <div>
-                    <div className="h-52 relative overflow-hidden bg-gray-100">
-                      <img src={p.image} className="h-full w-full object-cover transition-transform hover:scale-105 duration-700" alt={p.name} />
-                      <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-md px-3.5 py-1 rounded-full shadow-sm border border-white/40">
-                        <p className="text-[8px] font-black uppercase text-emerald-800 tracking-wider">Direct from Farm</p>
+        <div className="space-y-6">
+          {myOrders.map(order => (
+            <article key={order.id} className="rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-black/10 animate-in fade-in duration-300">
+              <div className="mb-5 flex items-start justify-between">
+                <div>
+                  <h2 className="text-xl font-extrabold text-emerald-950">Order #{order.id}</h2>
+                  <p className="text-sm font-semibold text-[#687970]">
+                    {order.items.map(item => `${item.name} (${item.quantity} kg)`).join(', ')}
+                  </p>
+                  <p className="text-[10px] text-gray-400 mt-1 uppercase font-bold tracking-wider">Placed on: {new Date(order.date).toLocaleDateString()}</p>
+                </div>
+                <span className={`rounded-2xl px-4 py-2 text-xs font-black uppercase tracking-wider ${
+                  order.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-800' :
+                  order.status === 'REJECTED' ? 'bg-red-100 text-red-800' : 'bg-orange-100 text-orange-800'
+                }`}>
+                  {order.status}
+                </span>
+              </div>
+
+              {/* Payment Details */}
+              <div className="mb-5 rounded-2xl bg-gray-50/80 p-4 border border-gray-100 flex items-center justify-between text-xs font-extrabold uppercase tracking-wide">
+                <div>
+                  <span className="text-gray-400 block text-[9px] mb-0.5">Billing Total</span>
+                  <span className="text-emerald-950 text-sm">₹{order.totalAmount.toLocaleString('en-IN')}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block text-[9px] mb-0.5">Payment Method</span>
+                  <span className="text-[#687970]">{order.paymentMethod}</span>
+                </div>
+                <div className="text-right">
+                  <span className="text-gray-400 block text-[9px] mb-0.5">Status</span>
+                  <span className={order.paymentStatus === 'PAID' ? 'text-emerald-600' : 'text-red-500'}>
+                    {order.paymentStatus}
+                  </span>
+                </div>
+              </div>
+
+              {/* Pay Now Button */}
+              {order.status === 'ACCEPTED' && order.paymentStatus === 'PENDING' && (
+                <button 
+                  onClick={() => onPaymentUpdate?.(order.id, 'UPI', true)} 
+                  className="mb-5 w-full rounded-2xl bg-emerald-600 hover:bg-emerald-500 transition-all font-extrabold text-white py-4 shadow-sm text-sm uppercase tracking-wider"
+                >
+                  Pay Invoice (UPI Secure)
+                </button>
+              )}
+
+              {/* Feedback and Rating Flow */}
+              {order.status === 'DELIVERED' && !order.rating && (
+                <div className="mb-5 border-t border-gray-100 pt-4">
+                  {ratingOrder === order.id ? (
+                    <div className="space-y-4">
+                      <p className="text-xs font-extrabold text-emerald-950 uppercase tracking-wider flex items-center gap-1.5"><Star size={14} className="text-amber-500 fill-current" /> Share Your Product Review</p>
+                      
+                      <div className="flex gap-2">
+                        {[1, 2, 3, 4, 5].map(star => (
+                          <button 
+                            key={star} 
+                            type="button"
+                            onClick={() => setRatingScore(star)} 
+                            className={`rounded-xl p-3 font-extrabold flex items-center justify-center transition-all ${ratingScore >= star ? 'bg-amber-400 text-amber-950 scale-105' : 'bg-gray-100 text-gray-400 hover:bg-gray-200'}`}
+                          >
+                            <Star size={16} className="fill-current" />
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="relative">
+                        <textarea
+                          value={feedbackText}
+                          onChange={e => setFeedbackText(e.target.value)}
+                          placeholder="Tell us about the freshness, size, or quality..."
+                          className="w-full text-xs font-semibold p-3.5 border border-gray-200 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/20 bg-gray-50 focus:bg-white transition-all text-slate-800"
+                          rows={2}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <button 
+                          onClick={() => submitRating(order.id)} 
+                          className="flex-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold py-3 text-xs uppercase tracking-wider transition-all"
+                        >
+                          Submit Review
+                        </button>
+                        <button 
+                          onClick={() => setRatingOrder(null)} 
+                          className="px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-500 font-extrabold py-3 text-xs uppercase tracking-wider transition-all"
+                        >
+                          Cancel
+                        </button>
                       </div>
                     </div>
-                    <div className="p-6 pb-2">
-                      <h3 className="font-extrabold text-xl text-emerald-950 uppercase tracking-tight truncate">{p.name}</h3>
-                      <p className="text-[9px] text-gray-400 font-extrabold uppercase mt-1 flex items-center gap-1"><MapPin size={11} className="text-emerald-500"/> {p.farmerVillage}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="p-6 pt-0 mt-4 border-t border-gray-100/30 pt-4 flex justify-between items-center">
-                    <div>
-                      <p className="text-xl font-black text-emerald-600 tracking-tight">₹{p.pricePerKg}</p>
-                      <p className="text-[8px] font-extrabold text-gray-400 uppercase tracking-wider leading-none">Per Kilogram</p>
-                    </div>
+                  ) : (
                     <button 
-                      onClick={() => addToCart(p)} 
-                      className="bg-emerald-950 hover:bg-emerald-800 text-white p-3.5 rounded-2xl shadow-md hover:scale-105 active:scale-95 transition-all"
-                      title="Add to basket"
+                      onClick={() => startRating(order.id)} 
+                      className="w-full rounded-2xl bg-amber-400 hover:bg-amber-500 transition-all font-extrabold text-amber-950 py-4 shadow-sm text-sm uppercase tracking-wider flex items-center justify-center gap-2"
                     >
-                      <ShoppingCart size={18}/>
+                      <Star size={16} className="fill-current" /> Rate Produce Quality
                     </button>
-                  </div>
-                </div>
-              ))}
-              
-              {filteredProducts.length === 0 && (
-                <div className="col-span-full py-24 text-center opacity-40 bg-white/40 border-2 border-dashed border-emerald-200/40 rounded-[2.5rem] p-8">
-                   <Package size={48} className="mx-auto mb-4 text-emerald-300" />
-                   <p className="font-black uppercase tracking-widest text-xs text-emerald-900">No fresh crops listed in this search</p>
+                  )}
                 </div>
               )}
-            </div>
-          </div>
 
-          {/* Cart Sidebar */}
-          <div className="lg:col-span-1">
-            <div className="glass-card p-6 md:p-8 rounded-[2.5rem] sticky top-28 border-t-[8px] border-emerald-500 shadow-2xl">
-              <h2 className="text-xl font-black mb-6 uppercase tracking-tight text-emerald-950 flex items-center gap-2 border-b border-gray-100/50 pb-4 shrink-0">
-                <ShoppingCart className="text-emerald-600" size={22}/> Shopping Basket
-              </h2>
-              
-              <div className="space-y-3.5 max-h-[220px] overflow-y-auto pr-1 mb-6 scrollbar-thin">
-                {cart.map(item => (
-                  <div key={item.product.id} className="flex justify-between items-center p-3.5 bg-white/60 rounded-2xl border border-white shadow-sm animate-in slide-in-from-right-4">
-                    <div>
-                      <span className="font-extrabold text-xs uppercase text-emerald-950 block truncate max-w-[120px]">{item.product.name}</span>
-                      <p className="text-[9px] font-bold text-gray-400 uppercase mt-0.5">{item.quantity}kg x ₹{item.product.pricePerKg}</p>
-                    </div>
-                    <button 
-                      onClick={() => removeFromCart(item.product.id)} 
-                      className="text-red-400 hover:text-red-600 p-2 transition-colors hover:scale-105"
-                      title="Remove"
-                    >
-                      <X size={16}/>
-                    </button>
+              {/* Already Rated Feedback Display */}
+              {order.rating && (
+                <div className="mb-5 rounded-2xl bg-amber-50/50 border border-amber-100/50 p-4 flex gap-3.5 items-start">
+                  <div className="bg-amber-400 p-2 rounded-xl text-amber-950">
+                    <Star size={16} className="fill-current" />
                   </div>
-                ))}
-                
-                {cart.length === 0 && (
-                  <p className="text-center py-8 text-[10px] font-extrabold uppercase text-gray-400 tracking-wider">Your basket is empty</p>
-                )}
-              </div>
+                  <div>
+                    <span className="text-[10px] font-black uppercase text-amber-800 tracking-wider">Your Review ({order.rating}/5)</span>
+                    <p className="text-xs font-medium text-slate-700 mt-1 italic">"{order.feedback}"</p>
+                  </div>
+                </div>
+              )}
 
-              <div className="mb-6 space-y-3.5 pt-4 border-t border-gray-100/50">
-                <div className="p-3.5 bg-emerald-50/50 rounded-2xl border border-emerald-100">
-                  <p className="text-[8px] font-black uppercase tracking-wider text-emerald-600 mb-0.5">Delivery Destination</p>
-                  <p className="text-xs font-extrabold text-emerald-950">{currentLocation}</p>
+              {/* Interactive Tracking Milestones */}
+              <TrackingMap status={order.status} pickupLocation={order.farmerVillage} dropLocation={order.address} />
+            </article>
+          ))}
+        </div>
+
+        {!myOrders.length && (
+          <div className="rounded-[28px] bg-white p-12 text-center shadow-sm ring-1 ring-black/10">
+            <p className="font-bold text-[#687970]">No orders found. Express interest in fresh produce on the marketplace!</p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-8 animate-in fade-in duration-500">
+      {/* Page Header */}
+      <section className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-extrabold tracking-tight text-emerald-950">Browse Produce</h1>
+          <p className="mt-2 text-xl font-medium text-[#687970]">Secure direct-from-farm deals. Verified pricing & logistics support.</p>
+        </div>
+        <button 
+          onClick={() => onViewChange?.('ORDERS')} 
+          className="self-start md:self-auto rounded-2xl bg-emerald-950 hover:bg-emerald-900 text-white font-extrabold px-5 py-3 shadow-md tracking-wider uppercase text-xs transition active:scale-95"
+        >
+          My Orders ({myOrders.length})
+        </button>
+      </section>
+
+      {/* Search Filter bar */}
+      <div className="flex gap-3">
+        <label className="flex flex-1 items-center gap-4 rounded-2xl border border-[#dce3dd] bg-white px-5 py-4 shadow-sm focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all">
+          <Search className="h-6 w-6 text-[#6a8176]" />
+          <input 
+            value={searchTerm} 
+            onChange={e => setSearchTerm(e.target.value)} 
+            className="w-full bg-transparent text-lg font-semibold outline-none placeholder:text-[#7f8f87]" 
+            placeholder="Search crop name, farmers, villages..." 
+          />
+        </label>
+        <button className="rounded-2xl border border-[#dce3dd] bg-white p-4 shadow-sm hover:bg-gray-50 active:scale-95 transition-all">
+          <Filter className="h-6 w-6 text-[#6a8176]" />
+        </button>
+      </div>
+
+      {/* Grid of Products */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {filteredProducts.map((product, index) => {
+          const grade = product.description?.match(/Grade [ABC]/)?.[0] || (index === 2 ? 'Grade B' : 'Grade A');
+          const quantityText = `${product.quantityAvailable.toLocaleString('en-IN')} kg available`;
+
+          return (
+            <article key={product.id} className="rounded-[2.2rem] bg-white p-6 shadow-md border border-white hover:shadow-lg transition-all duration-300 flex flex-col justify-between">
+              <div>
+                <div className="flex justify-between items-start gap-3">
+                  <div className="flex items-center gap-3.5">
+                    <div className="rounded-2xl bg-[#e9f4f0] p-3 text-[#006a3d] border border-emerald-100">
+                      {product.image ? (
+                        <img src={product.image} className="h-10 w-10 rounded-xl object-cover" />
+                      ) : (
+                        <Sprout className="h-7 w-7" />
+                      )}
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-extrabold tracking-tight text-emerald-950">{product.name}</h2>
+                      <p className="text-xs font-semibold text-[#687970]">{product.farmerName}</p>
+                    </div>
+                  </div>
+                  <span className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-black uppercase tracking-wider ${
+                    grade === 'Grade A' ? 'bg-emerald-100 text-emerald-800' :
+                    grade === 'Grade B' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-800'
+                  }`}>
+                    {grade}
+                  </span>
+                </div>
+
+                <div className="mt-5 space-y-2 border-t border-gray-50 pt-4 text-xs font-extrabold text-[#687970]">
+                  <p className="flex items-center gap-2"><MapPin size={15} className="text-emerald-600" /> {product.farmerVillage}</p>
+                  <p className="flex items-center gap-2 text-slate-800"><ShoppingBag size={15} className="text-teal-600" /> {quantityText}</p>
                 </div>
               </div>
 
+              <div className="mt-6">
+                <div className="flex justify-between items-end mb-4 border-b border-gray-100 pb-3">
+                  <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider">Wholesale Price</span>
+                  <span className="text-2xl font-black text-[#006a3d]">₹{product.pricePerKg.toLocaleString('en-IN')}<span className="text-xs font-bold text-gray-400">/kg</span></span>
+                </div>
+                <button 
+                  onClick={() => openCheckout(product)} 
+                  className="w-full rounded-2xl bg-[#006a3d] hover:bg-[#025632] py-4 text-sm font-black uppercase tracking-wider text-white shadow-sm transition active:scale-95 flex items-center justify-center gap-2"
+                >
+                  <ShoppingBag size={16} /> Buy Farm Produce
+                </button>
+              </div>
+            </article>
+          );
+        })}
+
+        {!filteredProducts.length && (
+          <div className="col-span-full rounded-[28px] bg-white p-12 text-center shadow-sm ring-1 ring-black/10">
+            <p className="font-bold text-[#687970]">No matching crop listings found.</p>
+          </div>
+        )}
+      </div>
+
+      {/* Checkout Modal */}
+      {selectedProduct && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-emerald-950/40 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-[420px] max-w-[95%] rounded-[2.5rem] bg-white shadow-2xl overflow-hidden border border-white flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300">
+            {/* Modal Header */}
+            <div className="bg-emerald-950 p-6 flex justify-between items-center text-white">
+              <div className="flex items-center gap-3">
+                <div className="bg-emerald-500 p-2.5 rounded-xl">
+                  <ShoppingBag size={18} className="text-emerald-950" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-sm uppercase tracking-wider block">Confirm Buy Deal</h3>
+                  <p className="text-[9px] text-emerald-400 font-black uppercase tracking-widest leading-none mt-1">Escrow Secured Clearing</p>
+                </div>
+              </div>
               <button 
-                onClick={() => onPlaceOrder(cart, 100, 2, paymentMethod, currentLocation)} 
-                disabled={cart.length === 0} 
-                className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg shadow-emerald-900/10 active:scale-[0.98] transition-all disabled:opacity-50 disabled:shadow-none"
+                onClick={() => setSelectedProduct(null)}
+                className="p-2 bg-white/5 hover:bg-white/10 rounded-xl transition border border-white/10"
               >
-                Checkout Now
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Modal Scroll Content */}
+            <div className="p-6 overflow-y-auto space-y-6 flex-1 text-slate-800">
+              {/* Product Info */}
+              <div className="flex gap-4 items-center bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                <div className="bg-emerald-100 text-emerald-800 p-3.5 rounded-2xl font-black">
+                  <Sprout size={24} />
+                </div>
+                <div>
+                  <h4 className="font-black text-emerald-950">{selectedProduct.name}</h4>
+                  <p className="text-xs font-semibold text-gray-500">Listed by {selectedProduct.farmerName}</p>
+                  <p className="text-[10px] font-extrabold text-emerald-700 mt-1 uppercase bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100/50 inline-block">Direct Market</p>
+                </div>
+              </div>
+
+              {/* Quantity Selector */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase text-gray-400 tracking-wider">Purchase Quantity (kg)</label>
+                <div className="flex items-center justify-between bg-gray-50/80 rounded-2xl border border-gray-100 p-2">
+                  <button 
+                    type="button"
+                    onClick={() => setOrderQty(prev => Math.max(1, prev - 1))}
+                    className="p-3 bg-white hover:bg-gray-100 rounded-xl border border-gray-200 active:scale-95 transition-all text-emerald-950"
+                  >
+                    <Minus size={16} />
+                  </button>
+                  <span className="text-lg font-black text-emerald-950 px-4">{orderQty} kg</span>
+                  <button 
+                    type="button"
+                    onClick={() => setOrderQty(prev => Math.min(selectedProduct.quantityAvailable, prev + 1))}
+                    className="p-3 bg-white hover:bg-gray-100 rounded-xl border border-gray-200 active:scale-95 transition-all text-emerald-950"
+                  >
+                    <Plus size={16} />
+                  </button>
+                </div>
+                <p className="text-[9px] font-semibold text-gray-400 text-right">Max available: {selectedProduct.quantityAvailable} kg</p>
+              </div>
+
+              {/* Delivery Address */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase text-gray-400 tracking-wider">Delivery Address</label>
+                <textarea
+                  value={address}
+                  onChange={e => setAddress(e.target.value)}
+                  placeholder="Enter exact drop village, hub, or store address..."
+                  className="w-full text-xs font-semibold p-4 border border-gray-200 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/20 bg-gray-50 focus:bg-white transition-all text-slate-800"
+                  rows={2}
+                />
+              </div>
+
+              {/* Payment Method */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase text-gray-400 tracking-wider">Settlement Option</label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('UPI')}
+                    className={`flex-1 py-3.5 rounded-2xl font-extrabold text-xs uppercase tracking-wider transition-all border ${paymentMethod === 'UPI' ? 'bg-emerald-950 text-white border-emerald-950' : 'bg-gray-50 border-gray-200 text-[#687970]'}`}
+                  >
+                    UPI Instant
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('CASH')}
+                    className={`flex-1 py-3.5 rounded-2xl font-extrabold text-xs uppercase tracking-wider transition-all border ${paymentMethod === 'CASH' ? 'bg-emerald-950 text-white border-emerald-950' : 'bg-gray-50 border-gray-200 text-[#687970]'}`}
+                  >
+                    Cash On Delivery
+                  </button>
+                </div>
+              </div>
+
+              {/* Price Invoice Summary */}
+              <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 space-y-2 text-xs font-extrabold">
+                <div className="flex justify-between text-[#687970]">
+                  <span>Produce Cost ({orderQty} kg x ₹{selectedProduct.pricePerKg})</span>
+                  <span>₹{(selectedProduct.pricePerKg * orderQty).toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between text-[#687970]">
+                  <span>F2C Logistics Handling</span>
+                  <span>₹165</span>
+                </div>
+                <div className="flex justify-between text-[#687970]">
+                  <span>Platform Secure Fee</span>
+                  <span>₹2</span>
+                </div>
+                <div className="flex justify-between text-emerald-950 border-t border-gray-200 pt-2.5 text-sm font-black">
+                  <span>Grand Total</span>
+                  <span>₹{(selectedProduct.pricePerKg * orderQty + 165 + 2).toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="p-6 bg-gray-50 shrink-0 border-t border-gray-100 flex gap-2">
+              <button 
+                onClick={handleCheckoutSubmit}
+                className="flex-1 rounded-2xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-white py-4 text-xs uppercase tracking-wider transition active:scale-95 shadow-sm animate-pulse-ring"
+              >
+                Place Secure Request
               </button>
             </div>
           </div>
         </div>
       )}
-
-      {view === 'ORDERS' && (
-        <div className="max-w-3xl mx-auto space-y-8 animate-in slide-in-from-bottom-8">
-           {myOrders.map(order => (
-             <div key={order.id} className="glass-card p-8 md:p-10 rounded-[3rem] border border-white relative overflow-hidden shadow-md">
-               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8 border-b border-gray-100/50 pb-6">
-                 <div>
-                   <h3 className="font-black text-xl text-emerald-950 tracking-tight uppercase mb-1.5">Order #{order.id}</h3>
-                   <div className="inline-block px-4 py-1.5 bg-emerald-50 rounded-2xl border border-emerald-100">
-                     <p className="text-[10px] font-bold text-emerald-800 leading-normal uppercase tracking-wide">
-                       {getConsumerNotification(order)}
-                     </p>
-                   </div>
-                 </div>
-                 
-                 <div className="md:text-right shrink-0">
-                    <p className="text-[8px] font-black text-gray-400 uppercase tracking-wider mb-0.5">Grand Total</p>
-                    <p className="text-2xl font-black text-emerald-600 tracking-tight">₹{order.totalAmount + order.deliveryCost}</p>
-                 </div>
-               </div>
-
-               {/* Secure Payment Gateway Feature */}
-               {order.status === 'ACCEPTED' && order.paymentStatus === 'PENDING' && (
-                 <div className="mb-8 p-6 md:p-8 bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 text-white rounded-[2.5rem] shadow-2xl border border-emerald-500/20 relative overflow-hidden animate-in zoom-in-95">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none"></div>
-                    <div className="flex items-center gap-3 mb-5 relative z-10">
-                       <div className="bg-emerald-500/10 border border-emerald-500/20 p-2.5 rounded-2xl text-emerald-400">
-                         <CreditCard size={24} />
-                       </div>
-                       <div>
-                          <h4 className="text-lg font-black uppercase tracking-tight">Payment Required</h4>
-                          <p className="text-[8px] font-black text-emerald-400 uppercase tracking-widest leading-none mt-1">Secure BACK BONE Nexus Gateway</p>
-                       </div>
-                    </div>
-                    
-                    <p className="text-xs text-gray-400 mb-6 max-w-md relative z-10 leading-relaxed font-medium">Please complete your payment to confirm the order. Our farmer is waiting to release the harvest.</p>
-
-                    {payStatus === 'IDLE' ? (
-                       <div className="grid grid-cols-1 gap-2.5 relative z-10">
-                          {[
-                            { id: 'UPI', label: 'UPI (PhonePe/GPay)', icon: Smartphone },
-                            { id: 'CARD', label: 'Debit / Credit Card', icon: CreditCard },
-                            { id: 'NET', label: 'Net Banking', icon: Landmark },
-                            { id: 'WALLET', label: 'Wallet', icon: Wallet },
-                            { id: 'CASH', label: 'Cash on Delivery (COD)', icon: Banknote },
-                          ].map((method) => (
-                            <button 
-                              key={method.id} 
-                              onClick={() => handleProcessPayment(order.id, method.id)}
-                              className="bg-white/5 border border-white/10 p-4.5 rounded-2xl flex items-center justify-between hover:bg-white/10 transition-all group active:scale-[0.99]"
-                            >
-                               <div className="flex items-center gap-3.5">
-                                  <method.icon size={16} className="text-emerald-400" />
-                                  <span className="text-[10px] font-black uppercase tracking-wider">{method.label}</span>
-                               </div>
-                               <ShieldCheck size={14} className="text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity" />
-                            </button>
-                          ))}
-                       </div>
-                    ) : (
-                       <div className="py-10 flex flex-col items-center text-center relative z-10">
-                          {payStatus === 'PROCESSING' && (
-                             <div className="space-y-4">
-                               <Loader2 className="w-10 h-10 text-emerald-400 animate-spin mx-auto" />
-                               <div>
-                                 <p className="text-sm font-black uppercase tracking-wider animate-pulse">Encrypting Transaction...</p>
-                                 <p className="text-[8px] text-gray-500 font-bold uppercase mt-1">Connecting to Banking Node</p>
-                               </div>
-                             </div>
-                          )}
-                          {payStatus === 'SUCCESS' && (
-                             <div className="animate-in zoom-in space-y-4">
-                               <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto animate-bounce" />
-                               <div>
-                                 <p className="text-base font-black uppercase tracking-wider text-emerald-400">Payment Successful</p>
-                                 <p className="text-[9px] text-gray-400 font-bold uppercase mt-1.5 leading-normal max-w-sm">Your order is confirmed and will be assigned to a delivery partner</p>
-                               </div>
-                             </div>
-                          )}
-                          {payStatus === 'FAILED' && (
-                             <div className="animate-in shake duration-500 space-y-4">
-                               <AlertCircle className="w-12 h-12 text-red-500 mx-auto" />
-                               <div>
-                                 <p className="text-base font-black uppercase tracking-wider text-red-400">Payment Failed</p>
-                                 <p className="text-[9px] text-gray-400 font-bold uppercase mt-1.5">Please try again with a different method</p>
-                               </div>
-                               <button 
-                                 onClick={() => setPayStatus('IDLE')} 
-                                 className="text-[9px] font-black text-emerald-400 uppercase tracking-widest hover:text-emerald-300 transition-colors pt-2 block mx-auto"
-                               >
-                                 Try Again
-                               </button>
-                             </div>
-                          )}
-                       </div>
-                    )}
-                 </div>
-               )}
-
-               {/* Feedback rating block */}
-               {order.status === 'DELIVERED' && !order.rating && (
-                 <div className="mb-8 p-6 md:p-8 bg-gradient-to-br from-emerald-600 to-emerald-700 text-white rounded-[2.5rem] shadow-xl text-center border border-emerald-500">
-                    <h4 className="text-base font-black uppercase tracking-wide mb-4">Rate Your Experience</h4>
-                    <div className="flex justify-center gap-3">
-                       {[1, 2, 3, 4, 5].map((star) => (
-                         <button 
-                           key={star} 
-                           onClick={() => onRateOrder(order.id, star, "Great service!")}
-                           className="bg-white/10 hover:bg-white border border-white/10 text-white hover:text-emerald-950 p-4.5 rounded-2xl hover:scale-105 transition-all text-sm font-black shadow-sm"
-                         >
-                           {star} <Star size={12} className="inline fill-current ml-1" />
-                         </button>
-                       ))}
-                    </div>
-                 </div>
-               )}
-
-               <TrackingMap status={order.status} pickupLocation={order.farmerVillage} dropLocation={order.address} />
-             </div>
-           ))}
-           
-           {myOrders.length === 0 && (
-              <div className="py-24 text-center opacity-40 bg-white/40 border-2 border-dashed border-emerald-200/40 rounded-[3rem] p-8">
-                <Package size={48} className="mx-auto mb-4 text-emerald-300 animate-float" />
-                <p className="font-black uppercase tracking-widest text-xs text-emerald-900">No active orders yet</p>
-              </div>
-           )}
-        </div>
-      )}
     </div>
   );
 };
-import { Smartphone } from 'lucide-react';
+
 export default ConsumerDashboard;
